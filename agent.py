@@ -1,4 +1,5 @@
 import os
+import logging
 import subprocess
 import webbrowser
 import ctypes
@@ -12,6 +13,12 @@ from google.genai import types
 load_dotenv()
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 MODEL = "gemini-3.5-flash-lite"
+# Write a timestamped record of every decision to assistant.log
+logging.basicConfig(
+    filename="assistant.log",
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s",
+)
 
 # Friendly name -> what Windows should launch
 APPS = {
@@ -42,8 +49,7 @@ def open_app(app_name: str) -> str:
         return f"I don't know how to open '{app_name}'. Known apps: {', '.join(APPS)}"
 
     # Safety: always ask before acting
-    answer = input(f"  [confirm] Open {key}? (y/n): ").strip().lower()
-    if answer != "y":
+    if not confirm(f"Open {key}?"):
         return "The user said no. Action cancelled."
 
     try:
@@ -63,10 +69,8 @@ def close_app(app_name: str) -> str:
     if key not in PROCESSES:
         return f"I don't know how to close '{app_name}'. Known apps: {', '.join(PROCESSES)}"
 
-    answer = input(f"  [confirm] CLOSE {key}? Unsaved work may be lost. (y/n): ").strip().lower()
-    if answer != "y":
+    if not confirm(f"CLOSE {key}? Unsaved work may be lost."):
         return "The user said no. Action cancelled."
-
     result = subprocess.run(
         ["taskkill", "/IM", PROCESSES[key]], capture_output=True, text=True
     )
@@ -98,8 +102,7 @@ def open_website(site: str) -> str:
         return f"'{site}' is not a known site or a valid web address."
 
     # Show the REAL address so you can see where it will go
-    answer = input(f"  [confirm] Open {url} in your browser? (y/n): ").strip().lower()
-    if answer != "y":
+    if not confirm(f"Open {url} in your browser?"):
         return "The user said no. Action cancelled."
 
     webbrowser.open(url)
@@ -108,8 +111,10 @@ def open_website(site: str) -> str:
 
 def confirm(message: str) -> bool:
     """Ask y/n in the terminal. True only if the user typed y."""
-    return input(f"  [confirm] {message} (y/n): ").strip().lower() == "y"
-
+    answer = input(f"  [confirm] {message} (y/n): ").strip().lower()
+    approved = answer == "y"
+    logging.info("%s -> %s", message, "APPROVED" if approved else "DENIED")
+    return approved
 
 # Windows codes for the keyboard's media keys
 VK_VOLUME_MUTE = 0xAD
@@ -189,5 +194,9 @@ while True:
         break
     if not user_text:
         continue
-    reply = chat.send_message(user_text)
-    print("Assistant:", reply.text or "")
+    try:
+        reply = chat.send_message(user_text)
+        print("Assistant:", reply.text or "(no text reply)")
+    except Exception as e:
+        logging.error("Gemini error: %s", e)
+        print(f"Assistant: Sorry, something went wrong ({type(e).__name__}). Try again.")
