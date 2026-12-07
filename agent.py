@@ -1,6 +1,10 @@
 import os
 import subprocess
 import webbrowser
+import ctypes
+import time
+from pathlib import Path
+from PIL import ImageGrab
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
@@ -102,8 +106,74 @@ def open_website(site: str) -> str:
     return f"Opened {url}."
 
 
+def confirm(message: str) -> bool:
+    """Ask y/n in the terminal. True only if the user typed y."""
+    return input(f"  [confirm] {message} (y/n): ").strip().lower() == "y"
+
+
+# Windows codes for the keyboard's media keys
+VK_VOLUME_MUTE = 0xAD
+VK_VOLUME_DOWN = 0xAE
+VK_VOLUME_UP = 0xAF
+
+
+def press_key(vk_code: int, times: int = 1) -> None:
+    """Simulate pressing a keyboard key (down, then up)."""
+    for _ in range(times):
+        ctypes.windll.user32.keybd_event(vk_code, 0, 0, 0)  # key down
+        ctypes.windll.user32.keybd_event(vk_code, 0, 2, 0)  # key up
+        time.sleep(0.02)
+
+
+def change_volume(direction: str, steps: int = 5) -> str:
+    """Raise or lower the laptop speaker volume. Use ONLY when the user asks to change the volume.
+
+    Args:
+        direction: Either "up" or "down".
+        steps: How many steps to change. Each step is about 2 percent. Default 5, about 10 percent.
+    """
+    direction = direction.lower().strip()
+    if direction not in ("up", "down"):
+        return "direction must be 'up' or 'down'."
+
+    steps = max(1, min(int(steps), 25))  # clamp between 1 and 25
+    if not confirm(f"Turn volume {direction} by about {steps * 2}%?"):
+        return "The user said no. Action cancelled."
+
+    press_key(VK_VOLUME_UP if direction == "up" else VK_VOLUME_DOWN, steps)
+    return f"Volume turned {direction} by about {steps * 2}%."
+
+
+def toggle_mute() -> str:
+    """Mute or unmute the laptop speakers. Use ONLY when the user asks to mute or unmute."""
+    if not confirm("Toggle mute?"):
+        return "The user said no. Action cancelled."
+    press_key(VK_VOLUME_MUTE)
+    return "Toggled mute."
+
+
+def take_screenshot() -> str:
+    """Take a screenshot of the whole screen and save it. Use ONLY when the user asks for a screenshot."""
+    if not confirm("Take a screenshot of your screen?"):
+        return "The user said no. Action cancelled."
+
+    folder = Path.home() / "Pictures" / "assistant_screenshots"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"screenshot_{time.strftime('%Y%m%d_%H%M%S')}.png"
+    ImageGrab.grab().save(path)
+    return f"Screenshot saved to {path}"
+
+
+def lock_screen() -> str:
+    """Lock the laptop screen. Use ONLY when the user asks to lock the computer."""
+    if not confirm("Lock your screen now?"):
+        return "The user said no. Action cancelled."
+    ctypes.windll.user32.LockWorkStation()
+    return "Screen locked."
+
+
 config = types.GenerateContentConfig(
-    tools=[open_app, close_app, open_website],
+    tools=[open_app, close_app, open_website, change_volume, toggle_mute, take_screenshot, lock_screen],
     system_instruction=(
         "You are a laptop assistant. Use your tools to do what the user asks. "
         "Only call a tool that matches the request exactly: never use open_app to close "
