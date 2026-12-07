@@ -1,5 +1,6 @@
 import os
 import subprocess
+import webbrowser
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
@@ -70,8 +71,39 @@ def close_app(app_name: str) -> str:
     return f"Could not close {key} (it may not be running)."
 
 
+# Friendly name -> address
+SITES = {
+    "youtube": "https://www.youtube.com",
+    "google": "https://www.google.com",
+    "github": "https://github.com",
+    "gmail": "https://mail.google.com",
+}
+
+
+def open_website(site: str) -> str:
+    """Open a website in the user's default browser. Use ONLY when the user asks to open, visit or go to a website.
+
+    Args:
+        site: A site name such as youtube, google, github or gmail, or a full web address starting with https://
+    """
+    # Known name -> its address; otherwise treat the input as an address
+    url = SITES.get(site.lower().strip(), site.strip())
+
+    # Validation: only allow normal web addresses
+    if not url.startswith(("https://", "http://")):
+        return f"'{site}' is not a known site or a valid web address."
+
+    # Show the REAL address so you can see where it will go
+    answer = input(f"  [confirm] Open {url} in your browser? (y/n): ").strip().lower()
+    if answer != "y":
+        return "The user said no. Action cancelled."
+
+    webbrowser.open(url)
+    return f"Opened {url}."
+
+
 config = types.GenerateContentConfig(
-    tools=[open_app, close_app],
+    tools=[open_app, close_app, open_website],
     system_instruction=(
         "You are a laptop assistant. Use your tools to do what the user asks. "
         "Only call a tool that matches the request exactly: never use open_app to close "
