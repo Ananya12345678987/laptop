@@ -177,8 +177,88 @@ def lock_screen() -> str:
     return "Screen locked."
 
 
+# Only these folders can be searched
+FOLDERS = {
+    "desktop": Path.home() / "Desktop",
+    "downloads": Path.home() / "Downloads",
+    "documents": Path.home() / "Documents",
+}
+
+
+def describe_file(path: Path, full: bool = False) -> str:
+    """One line about a file: name (or full path), size and last-modified time."""
+    stat = path.stat()
+    modified = time.strftime("%d-%m-%Y %H:%M", time.localtime(stat.st_mtime))
+    label = str(path) if full else path.name
+    return f"{label} ({stat.st_size / 1024:.0f} KB, modified {modified})"
+
+
+def list_folder(folder: str = "downloads", limit: int = 10) -> str:
+    """List the most recently modified files in the Desktop, Downloads or Documents folder. Use when the user asks what is in a folder or asks for the latest file.
+
+    Args:
+        folder: One of "desktop", "downloads" or "documents".
+        limit: How many files to show, newest first. Default 10, maximum 30.
+    """
+    base = FOLDERS.get(folder.lower().strip())
+    if base is None:
+        return f"Unknown folder '{folder}'. Choose from: {', '.join(FOLDERS)}."
+    if not base.exists():
+        return f"The {folder} folder was not found at {base}."
+
+    limit = max(1, min(int(limit), 30))
+    try:
+        files = [
+            p for p in base.iterdir()
+            if p.is_file() and not p.name.startswith(".") and p.name.lower() != "desktop.ini"
+        ]
+        files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        if not files:
+            return f"No files found in {folder}."
+        return "\n".join(describe_file(p) for p in files[:limit])
+    except OSError as e:
+        return f"Could not read {folder}: {e}"
+
+
+def find_file(name_contains: str, folder: str = "downloads") -> str:
+    """Search a folder and its subfolders for files whose name contains some text. Use when the user asks to find a file.
+
+    Args:
+        name_contains: Part of the file name, for example "resume" or "invoice".
+        folder: One of "desktop", "downloads" or "documents".
+    """
+    base = FOLDERS.get(folder.lower().strip())
+    if base is None:
+        return f"Unknown folder '{folder}'. Choose from: {', '.join(FOLDERS)}."
+    if not base.exists():
+        return f"The {folder} folder was not found at {base}."
+
+    text = name_contains.lower().strip()
+    if not text:
+        return "Please give part of a file name to search for."
+
+    matches = []
+    try:
+        for count, p in enumerate(base.rglob("*")):
+            if count > 20000:  # safety cap on how many items we scan
+                break
+            if p.is_file() and text in p.name.lower():
+                matches.append(p)
+        matches.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    except OSError as e:
+        return f"Search failed: {e}"
+
+    if not matches:
+        return f"No file with '{name_contains}' in its name was found in {folder}."
+    return "\n".join(describe_file(p, full=True) for p in matches[:10])
+
+
 config = types.GenerateContentConfig(
-    tools=[open_app, close_app, open_website, change_volume, toggle_mute, take_screenshot, lock_screen],
+    tools=[
+        open_app, close_app, open_website,
+        change_volume, toggle_mute, take_screenshot, lock_screen,
+        list_folder, find_file,
+    ],
     system_instruction=(
         "You are a laptop assistant. Use your tools to do what the user asks. "
         "Only call a tool that matches the request exactly: never use open_app to close "
