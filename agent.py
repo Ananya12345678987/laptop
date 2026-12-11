@@ -29,6 +29,11 @@ APPS = {
     "paint": "mspaint.exe",
     "chrome": "chrome.exe",
     "whatsapp": "whatsapp:",
+    "settings": "ms-settings:",
+    "task manager": "taskmgr.exe",
+    "file explorer": "explorer.exe",
+    "edge": "msedge.exe",
+    "snipping tool": "snippingtool.exe",
 }
 
 # Friendly name -> Windows process name (used for closing)
@@ -87,6 +92,9 @@ SITES = {
     "google": "https://www.google.com",
     "github": "https://github.com",
     "gmail": "https://mail.google.com",
+    "linkedin": "https://www.linkedin.com",
+    "leetcode": "https://leetcode.com",
+    "stackoverflow": "https://stackoverflow.com",
 }
 
 
