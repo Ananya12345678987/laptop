@@ -28,7 +28,7 @@ APPS = {
     "calculator": "calc.exe",
     "paint": "mspaint.exe",
     "chrome": "chrome.exe",
-        "whatsapp": "whatsapp:",
+    "whatsapp": "whatsapp:",
 }
 
 # Friendly name -> Windows process name (used for closing)
@@ -235,8 +235,9 @@ def find_file(name_contains: str, folder: str = "downloads") -> str:
     if not base.exists():
         return f"The {folder} folder was not found at {base}."
 
-    text = name_contains.lower().strip()
-    if not text:
+        # "Ananya Rayanagoudra" -> ["ananya", "rayanagoudra"]
+    words = re.findall(r"[a-z0-9]+", name_contains.lower())
+    if not words:
         return "Please give part of a file name to search for."
 
     matches = []
@@ -244,7 +245,9 @@ def find_file(name_contains: str, folder: str = "downloads") -> str:
         for count, p in enumerate(base.rglob("*")):
             if count > 20000:  # safety cap on how many items we scan
                 break
-            if p.is_file() and text in p.name.lower():
+            # Break the file name into words the same way, then require every search word
+            name = " ".join(re.findall(r"[a-z0-9]+", p.name.lower()))
+            if all(w in name for w in words) and p.is_file():
                 matches.append(p)
         matches.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     except OSError as e:
@@ -283,7 +286,7 @@ def open_folder(folder: str) -> str:
 
 config = types.GenerateContentConfig(
         tools=[
-        open_app, close_app, open_website,
+            open_app, close_app, open_website,
         change_volume, toggle_mute, take_screenshot, lock_screen,
         list_folder, find_file,
         web_search, open_folder,
