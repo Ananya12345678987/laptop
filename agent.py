@@ -291,6 +291,9 @@ def open_folder(folder: str) -> str:
     os.startfile(base)
     return f"Opened the {folder} folder."
 
+def get_time_and_date() -> str:
+    """Tell the current date and time on this laptop. Use when the user asks what the time or date is."""
+    return time.strftime("%A, %d %B %Y, %I:%M %p")
 
 config = types.GenerateContentConfig(
         tools=[
@@ -298,6 +301,7 @@ config = types.GenerateContentConfig(
         change_volume, toggle_mute, take_screenshot, lock_screen,
         list_folder, find_file,
         web_search, open_folder,
+        get_time_and_date,
     ],
     system_instruction=(
         "You are a laptop assistant. Use your tools to do what the user asks. "
