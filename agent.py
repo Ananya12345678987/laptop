@@ -253,11 +253,38 @@ def find_file(name_contains: str, folder: str = "downloads") -> str:
     return "\n".join(describe_file(p, full=True) for p in matches[:10])
 
 
+def web_search(query: str) -> str:
+    """Search Google for something in the user's browser. Use ONLY when the user asks to search or look something up online.
+
+    Args:
+        query: The words to search for.
+    """
+    url = "https://www.google.com/search?q=" + urllib.parse.quote_plus(query.strip())
+    if not confirm(f"Search Google for '{query}'?"):
+        return "The user said no. Action cancelled."
+    webbrowser.open(url)
+    return f"Opened a Google search for '{query}'."
+
+
+def open_folder(folder: str) -> str:
+    """Open the Desktop, Downloads or Documents folder in File Explorer. Use ONLY when the user asks to open a folder.
+
+    Args:
+        folder: One of "desktop", "downloads" or "documents".
+    """
+    base = FOLDERS.get(folder.lower().strip())
+    if base is None or not base.exists():
+        return f"Unknown or missing folder '{folder}'. Choose from: {', '.join(FOLDERS)}."
+    os.startfile(base)
+    return f"Opened the {folder} folder."
+
+
 config = types.GenerateContentConfig(
-    tools=[
+        tools=[
         open_app, close_app, open_website,
         change_volume, toggle_mute, take_screenshot, lock_screen,
         list_folder, find_file,
+        web_search, open_folder,
     ],
     system_instruction=(
         "You are a laptop assistant. Use your tools to do what the user asks. "
