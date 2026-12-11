@@ -167,7 +167,7 @@ def take_screenshot() -> str:
     folder = Path.home() / "Pictures" / "assistant_screenshots"
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"screenshot_{time.strftime('%Y%m%d_%H%M%S')}.png"
-    ImageGrab.grab().save(path)
+    ImageGrab.grab(all_screens=True).save(path)
     return f"Screenshot saved to {path}"
 
 
