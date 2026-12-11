@@ -295,13 +295,36 @@ def get_time_and_date() -> str:
     """Tell the current date and time on this laptop. Use when the user asks what the time or date is."""
     return time.strftime("%A, %d %B %Y, %I:%M %p")
 
+# Notes are saved in a text file next to agent.py
+NOTES_FILE = Path(__file__).with_name("notes.txt")
+
+
+def add_note(text: str) -> str:
+    """Save a short note for the user. Use ONLY when the user asks to take a note or remember something.
+
+    Args:
+        text: The note to save.
+    """
+    line = f"{time.strftime('%d-%m-%Y %H:%M')}  {text.strip()}\n"
+    with open(NOTES_FILE, "a", encoding="utf-8") as f:  # "a" = add to the end
+        f.write(line)
+    return "Note saved."
+
+
+def read_notes() -> str:
+    """Read back the user's saved notes. Use when the user asks to see their notes."""
+    if not NOTES_FILE.exists():
+        return "You have no notes yet."
+    return NOTES_FILE.read_text(encoding="utf-8")[-3000:]  # only the last 3000 characters
+
+
 config = types.GenerateContentConfig(
         tools=[
             open_app, close_app, open_website,
         change_volume, toggle_mute, take_screenshot, lock_screen,
         list_folder, find_file,
         web_search, open_folder,
-        get_time_and_date,
+        get_time_and_date,add_note, read_notes,
     ],
     system_instruction=(
         "You are a laptop assistant. Use your tools to do what the user asks. "
